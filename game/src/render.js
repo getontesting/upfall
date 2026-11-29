@@ -200,6 +200,17 @@ export function createRenderer(canvas) {
     g.fill();
   }
 
+  /** A red edge wash while HP is being lost, so a hard landing or an ember burn is felt. */
+  function drawHurt(run) {
+    if (run.hurt <= 0) return;
+    const t = Math.min(1, run.hurt / 0.45);
+    g.fillStyle = `rgba(206,54,38,${0.20 * t})`;
+    g.fillRect(0, 0, VIEW.width, VIEW.height);
+    g.strokeStyle = `rgba(255,92,64,${0.55 * t})`;
+    g.lineWidth = 14;
+    g.strokeRect(7, 7, VIEW.width - 14, VIEW.height - 14);
+  }
+
   function drawAim(session, mouse) {
     const cell = session.cellAt(mouse.x, mouse.y);
     const { player, world } = session;
@@ -284,6 +295,7 @@ export function createRenderer(canvas) {
     drawBody(player, gravity, camera);
 
     if (run.mode === MODE_PLAY) {
+      drawHurt(run);
       drawAim(session, mouse);
       drawHud(g, run, player.hp);
       drawHotbar(g, run);

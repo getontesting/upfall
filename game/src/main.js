@@ -7,7 +7,7 @@
 
 import { HOTBAR } from './blocks.js';
 import {
-  HIT_EVERY, MODE_LOST, MODE_PLAY, MODE_TITLE, MODE_WON, PLACE_EVERY, PLAYER, SPARKS, START_MASS, STEP, TILE, VIEW,
+  FLIP_COST, HIT_EVERY, MODE_LOST, MODE_PLAY, MODE_TITLE, MODE_WON, PLACE_EVERY, PLAYER, SPARKS, START_MASS, STEP, TILE, VIEW,
 } from './config.js';
 import { createGravity } from './gravity.js';
 import { ACTION_CONFIRM, ACTION_FLIP, ACTION_RESTART, createInput } from './input.js';
@@ -24,7 +24,7 @@ export function createSession(random) {
   const camera = { x: 0, y: 0 };
   const run = {
     mode: MODE_TITLE, time: 0, sparks: 0, mass: START_MASS, slot: 0,
-    dug: 0, placed: 0, flips: 0, gravity: 'DOWN', message: '', note: '', noteTime: 0,
+    dug: 0, placed: 0, flips: 0, gravity: 'DOWN', message: '', note: '', noteTime: 0, hurt: 0, hintFlip: false,
   };
   let hitClock = 0;
   let placeClock = 0;
@@ -50,7 +50,7 @@ export function createSession(random) {
     player.spawn(22);
     Object.assign(run, {
       mode: MODE_TITLE, time: 0, sparks: 0, mass: START_MASS, slot: 0,
-      dug: 0, placed: 0, flips: 0, gravity: 'DOWN', message: '', note: '', noteTime: 0,
+      dug: 0, placed: 0, flips: 0, gravity: 'DOWN', message: '', note: '', noteTime: 0, hurt: 0, hintFlip: false,
     });
     camera.x = 0;
     camera.y = 0;
@@ -94,6 +94,13 @@ export function createSession(random) {
     return true;
   }
 
+  /** How many cells the feet are below the island's generated surface: a hole deeper than a jump. */
+  function feetBelowGround() {
+    const b = player.body;
+    const cx = Math.floor(b.x + PLAYER.width / 2);
+    return Math.floor(b.y + PLAYER.height + 0.02) - world.surfaceAt(cx);
+  }
+
   /** One step of play. */
   function step(dt, controls) {
     if (run.mode !== MODE_PLAY) return;
@@ -101,19 +108,24 @@ export function createSession(random) {
     hitClock -= dt;
     placeClock -= dt;
     if (run.noteTime > 0) run.noteTime -= dt;
+    if (run.hurt > 0) run.hurt = Math.max(0, run.hurt - dt);
 
-    player.update(dt, controls.move, controls.jump);
-
-    // The abyss under the lower island has no floor: fall past the grid and the run is over.
-    if (player.body.y > world.height + 0.5) {
-      player.hp = 0;
-      run.message = 'Fell into the abyss.';
-      run.mode = MODE_LOST;
-      return;
+    // A body in a hole deeper than its jump, holding jump, is stuck: the field is the way out, and
+    // the run says so once. A flip is only offered when its mass is there to pay for it.
+    if (!run.hintFlip && gravity.dir === 1 && controls.jump && player.body.onGround
+      && run.mass >= FLIP_COST && feetBelowGround() >= 3) {
+      run.hintFlip = true;
+      note('Trapped? V flips gravity and lifts you out', 3);
     }
+
+    // Every point HP lost -- a landing or an ember burn -- flashes the frame red for a moment.
+    const hpBefore = player.hp;
+    player.update(dt, controls.move, controls.jump);
+    if (player.hp < hpBefore) run.hurt = 0.45;
 
     if (controls.flip) {
       if (gravity.flip(run) === 'poor') note('Not enough mass to flip', 1.4);
+      else note('Field flipped: -3 mass', 1.2);
       run.flips = gravity.field.flips;
     }
     if (gravity.enforce(run)) note('Mass gone: gravity snaps back down', 2);

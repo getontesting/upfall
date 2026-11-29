@@ -39,12 +39,16 @@ export function createWorld(random) {
     state.falls = 0;
     dirty = true;
 
-    // The rim: voidstone walls at both edges and across the roof. The floor is the open abyss.
+    // The frame: voidstone walls at both edges, across the roof, and a bed under the island, so a
+    // shaft dug down ends on rock instead of opening into a fall no run comes back from.
     for (let y = 0; y < h; y += 1) {
       set(0, y, VOID);
       set(w - 1, y, VOID);
     }
-    for (let x = 0; x < w; x += 1) set(x, 0, VOID);
+    for (let x = 0; x < w; x += 1) {
+      set(x, 0, VOID);
+      set(x, h - 3, VOID);
+    }
 
     // The lower island: two rows of loam crust over a slate core, its surface rolling a cell every
     // few columns so the walk has ledges in it.
@@ -116,15 +120,30 @@ export function createWorld(random) {
   function placeSparks() {
     for (const [sx, sy] of SPARK_SPOTS) {
       const x = Math.max(3, Math.min(w - 4, sx + (random() < 0.5 ? 0 : random() < 0.5 ? -1 : 1)));
-      const y = sy;
-      if (get(x, y) !== AIR) {
-        for (let dy = -1; dy <= 1; dy += 1) {
+      // The six cores under the upper island hang in the open above the ground. The six on the lower
+      // island sit in a shallow open trench: three cells wide and two deep, so a body can drop in,
+      // collect the core and jump straight back out -- no capped shaft that only a staircase of placed
+      // blocks can climb.
+      if (sy > ISLAND.ceiling) {
+        const y = surfaceAt(x) + 1;
+        for (let dy = 0; dy < 2; dy += 1) {
           for (let dx = -1; dx <= 1; dx += 1) {
-            if (get(x + dx, y + dy) !== VOID) set(x + dx, y + dy, AIR);
+            const cx = x + dx;
+            if (get(cx, y + dy) !== VOID) set(cx, y + dy, AIR);
           }
         }
+        state.sparks.push({ x: x, y: y, taken: false, flash: 0 });
+      } else {
+        const y = sy;
+        if (get(x, y) !== AIR) {
+          for (let dy = -1; dy <= 1; dy += 1) {
+            for (let dx = -1; dx <= 1; dx += 1) {
+              if (get(x + dx, y + dy) !== VOID) set(x + dx, y + dy, AIR);
+            }
+          }
+        }
+        state.sparks.push({ x: x, y: y, taken: false, flash: 0 });
       }
-      state.sparks.push({ x, y, taken: false, flash: 0 });
     }
   }
 

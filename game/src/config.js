@@ -24,8 +24,8 @@ export const COLUMN = { from: 57, to: 58 };
  * upper island, on its underside -- those six need the field turned over to reach.
  */
 export const SPARK_SPOTS = [
-  [19, 22], [37, 23], [51, 24], [70, 22], [89, 23], [105, 22],
-  [26, 10], [40, 9], [48, 10], [62, 11], [82, 9], [98, 10],
+  [18, 22], [38, 22], [52, 22], [70, 22], [88, 22], [106, 22],
+  [22, 8], [-1, 13], [74, 11], [82, 9], [98, 10]
 ];
 
 /** Mass: what a flip costs, what a place costs, what a mine pays back, and what a run starts with. */
